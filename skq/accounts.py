@@ -64,6 +64,7 @@ def bind(name: str, site: str = "cn") -> dict:
 
     snapshot = {
         "name": name,
+        "fingerprint": token_fingerprint(site),
         "site": site,
         "label": auth.SITES[site]["label"],
         "created": time.time(),
@@ -74,6 +75,54 @@ def bind(name: str, site: str = "cn") -> dict:
     path.write_text(json.dumps(snapshot, ensure_ascii=False), encoding="utf-8")
     store.log_line("account bind %s -> %s (%s)" % (name, path.name, site))
     return {"name": name, "site": site, "path": str(path), "created": snapshot["created"]}
+
+
+def token_fingerprint(site: str) -> str:
+    """当前登录态的指纹（只看 auth.v1.dat 的哈希，不解读内容）。"""
+    root = current_dir(site)
+    if not root:
+        return ""
+    try:
+        raw = (root / "auth.v1.dat").read_bytes()
+    except OSError:
+        return ""
+    import hashlib
+
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
+def watch_auto_bind(site: str = "cn", notify=None, interval: float = 15.0) -> None:
+    """盯着登录态变化：检测到新 token 就自动存一份快照（免手动 bind）。
+
+    WorkDaddy 的「无感登录新账号」就是这一步：用户在客户端登录新账号，
+    这里捕获变化并加入账号列表。
+    """
+    import threading
+    import time
+
+    last = token_fingerprint(site)
+    while True:
+        time.sleep(interval)
+        current = token_fingerprint(site)
+        if not current or current == last:
+            continue
+        # 已经存过同一份登录态就别重复存
+        known = {row.get("fingerprint") for row in list_accounts()}
+        if current in known:
+            last = current
+            continue
+        name = "auto-%s" % time.strftime("%m%d-%H%M")
+        try:
+            bind(name, site)
+        except Exception as exc:  # noqa: BLE001
+            if notify:
+                notify("自动快照失败：%s" % exc)
+            last = current
+            continue
+        if notify:
+            notify("检测到新登录，已存为 %s" % name)
+        store.log_line("auto-bind %s site=%s" % (name, site))
+        last = current
 
 
 def list_accounts() -> list:

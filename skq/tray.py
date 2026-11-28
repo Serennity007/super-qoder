@@ -437,8 +437,14 @@ def main(argv: list | None = None) -> int:
     holder["tray"] = tray
     app.serve_in_thread()
     try:
-        from . import watcher
+        from . import accounts, watcher
 
+        threading.Thread(
+            target=accounts.watch_auto_bind,
+            args=("cn", self.notify),
+            name="super-qoder-autobind",
+            daemon=True,
+        ).start()
         watcher.start()
     except Exception as exc:  # noqa: BLE001 - 守护失败不影响托盘
         store.log_line("watcher start failed: %s" % exc)
