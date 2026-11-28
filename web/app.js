@@ -194,6 +194,34 @@
     $('#autoState').textContent = (state.settings || {}).auto_claim ? '自动领取已开启' : '自动领取已关闭';
     $('#log').textContent = (state.log || []).join('\n') || '暂无日志';
     renderTools();
+    renderStats();
+  }
+
+  function renderStats() {
+    const st = state.stats;
+    const box = $('#statsBars');
+    const foot = $('#statsFoot');
+    if (!box || !st) return;
+    box.innerHTML = '';
+    const peak = st.peak || 1;
+    for (const day of st.days || []) {
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.title = `${day.day}：${day.ok} 次成功 / ${day.fail} 次失败，${day.credits} Credits`;
+      const fill = document.createElement('i');
+      fill.style.height = Math.max(2, Math.round(((day.credits || 0) / peak) * 100)) + '%';
+      const label = document.createElement('span');
+      label.textContent = String(day.day).slice(3);
+      bar.append(fill, label);
+      box.append(bar);
+    }
+    if (foot) {
+      const sites = (st.by_site || []).map((x) => `${x.label} ${x.credits}`).join(' · ');
+      foot.textContent = `近 14 天：${st.total_claims} 次成功，共 ${st.total_credits} Credits${sites ? '（' + sites + '）' : ''}`;
+    }
+    if ($('#statsSummary')) {
+      $('#statsSummary').textContent = `共 ${st.total_credits} Credits`;
+    }
   }
 
   /* ---------------------------------------------------------- 增强区 */

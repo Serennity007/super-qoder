@@ -103,7 +103,7 @@ def site_state(site: str) -> dict:
 def state() -> dict:
     settings = store.load_settings()
     sites = [site_state(s) for s in settings.get("sites", SITE_ORDER)]
-    from . import accounts, power
+    from . import accounts, power, stats
 
     return {
         "app": "super-qoder",
@@ -116,6 +116,7 @@ def state() -> dict:
         "accounts": accounts.list_accounts(),
         "keep_awake": power.status(),
         "phrases": settings.get("phrases") or [],
+        "stats": stats.daily(14),
     }
 
 

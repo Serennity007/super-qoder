@@ -361,6 +361,12 @@ body {
 .history .m.fail { color: #ffb1b1; }
 .history .empty { display: block; color: var(--dim); padding: 18px 2px 22px; text-align: center; }
 
+.stats { display: flex; align-items: flex-end; gap: 5px; height: 96px; padding: 10px 2px 0; }
+.stats .bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 5px; height: 100%; }
+.stats .bar i { display: block; background: linear-gradient(180deg, #7c5cff, #22d3ee); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .85; }
+.stats .bar span { font-size: 9.5px; color: var(--dim); text-align: center; }
+.stats-foot { padding: 8px 2px 12px; color: var(--muted); font-size: 12px; }
+
 /* ------------------------------------------------------------ 增强区 */
 
 .switch.small { width: 34px; height: 20px; }
