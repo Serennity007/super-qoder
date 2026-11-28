@@ -183,6 +183,11 @@ class Handler(BaseHTTPRequestHandler):
             enabled = power.set_keep_awake(bool(body.get("enabled")))
             return self._json({"ok": True, "keep_awake": enabled})
 
+        if path == "/api/about":
+            from . import update
+
+            return self._json({"ok": True, "about": update.about(), "data_dir": str(store.app_dir())})
+
         if path == "/api/sessions":
             from . import sessions as sess
 

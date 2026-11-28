@@ -288,6 +288,24 @@
     }
   }
 
+  async function loadAbout() {
+    try {
+      const res = await api('/api/about', { method: 'POST', body: JSON.stringify({}) });
+      const info = res.about || {};
+      if ($('#aboutVersion')) $('#aboutVersion').textContent = 'v' + (info.version || '?');
+      if ($('#aboutDir')) { $('#aboutDir').textContent = res.data_dir || '—'; $('#aboutDir').title = res.data_dir || ''; }
+      if ($('#aboutLatest')) {
+        if (info.error) {
+          $('#aboutLatest').textContent = '检查失败：' + info.error;
+        } else if (info.update_available) {
+          $('#aboutLatest').textContent = info.latest + '（有新版本）';
+        } else {
+          $('#aboutLatest').textContent = (info.latest || '—') + '（已是最新）';
+        }
+      }
+    } catch (err) { toast(`检查失败：${err.message}`, 'err'); }
+  }
+
   async function loadSessions() {
     try {
       const res = await api('/api/sessions', { method: 'POST', body: JSON.stringify({ action: 'list', site: 'cn', limit: 15 }) });
@@ -552,6 +570,7 @@
     });
     $('#claimAllBtn').addEventListener('click', claimAll);
     $('#autoClaim').addEventListener('change', (e) => toggleAuto(e.target));
+    $('#aboutLoad') && $('#aboutLoad').addEventListener('click', loadAbout);
     $('#sessionLoad') && $('#sessionLoad').addEventListener('click', loadSessions);
     $('#modelLoad') && $('#modelLoad').addEventListener('click', loadModels);
     $('#accBind') && $('#accBind').addEventListener('click', bindAccount);
