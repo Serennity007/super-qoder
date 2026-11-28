@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 语法与导入自检
+        shell: pwsh
+        run: |
+          python -m compileall -q skq super_qoder.py
+          if ($LASTEXITCODE -ne 0) { throw "python 编译失败" }
+          python -c "import sys; sys.path.insert(0,'.'); from skq import accounts, api, auth, cdp, icons, inject, panel, power, service, sessions, store, tray, uia, watcher; print('imports ok')"
+          if ($LASTEXITCODE -ne 0) { throw "模块导入失败" }
+      - name: 前端语法自检
+        shell: pwsh
+        run: |
+          node --check web/app.js
+          if ($LASTEXITCODE -ne 0) { throw "app.js 语法失败" }
