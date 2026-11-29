@@ -1,4 +1,4 @@
 """super-qoder —— Qoder 每日 Credits 自动领取。"""
 
-__version__ = "1.8.0"
+__version__ = "1.7.0"
 
