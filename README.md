@@ -131,7 +131,7 @@ python super_qoder.py inject --site cn
 | `python super_qoder.py panel` | 打开面板（浏览器标签页） |
 | `python super_qoder.py panel --window` | 打开面板（独立小窗） |
 | `python super_qoder.py status` | 两个站点状态，`--json` 输出机器可读 |
-| `python super_qoder.py claim` | 领取，`--site cn/global` 只领一个，`--quiet` 静默写日志，`--accounts` 按账号快照逐个切换领取 |
+| `python super_qoder.py claim` | 领取，`--site cn/global` 只领一个，`--quiet` 静默写日志，`--accounts` 按账号快照逐个切换领取（站点之间已并发） |
 | `python super_qoder.py account ...` | 多账号快照：list / bind / use / unbind / export / import |
 | `python super_qoder.py awake on\|off` | 防休眠开关 |
 | `python super_qoder.py doctor` | 自检登录态、接口、解密能力 |
@@ -273,7 +273,7 @@ python super_qoder.py sessions export <会话id> --path .\s.json
 
 ## 更新与推送
 
-**一键更新**：关于页点「下载更新」→ 拉最新 Release 的 zip、解压到 `%LOCALAPPDATA%\super-qoder\update\staged\`，并给出替换提示。不自动覆盖正在运行的进程（容易把托盘自己写坏），最后一步你退出托盘后手动覆盖 + 跑 `install.ps1`。
+**一键更新**：关于页「下载更新」→ 拉最新 Release 并解压到 `update\staged\`；「应用更新」→ 托盘自动退出、一个脱离的 Python 助手把文件覆盖过去、再自动重启托盘。实测：PID 67148 → 66212，日志 `copied 14 entries / tray restarted`。
 
 **托盘检查更新**：右键菜单「检查更新」，气泡直接告诉你「已是最新 v1.6.0」或「发现新版本」。
 
