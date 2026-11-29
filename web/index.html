@@ -182,12 +182,25 @@
   <section class="panel tools">
     <div class="panel-head">
       <h2>关于</h2>
-      <div class="panel-actions"><button class="ghost" id="aboutLoad">检查更新</button></div>
+      <div class="panel-actions"><button class="ghost" id="aboutLoad">检查更新</button><button class="ghost" id="aboutDownload">下载更新</button></div>
     </div>
     <div class="tool-block" style="border-top:0">
       <div class="opt"><span>版本</span><span class="dim" id="aboutVersion">—</span></div>
       <div class="opt"><span>最新版本</span><span class="dim" id="aboutLatest">点「检查更新」</span></div>
+      <div class="opt"><span>更新下载</span><span class="dim" id="aboutUpdate">未下载</span></div>
       <div class="opt"><span>数据目录</span><span class="dim" id="aboutDir" style="max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span></div>
+    </div>
+  </section>
+
+  <section class="panel tools">
+    <div class="panel-head">
+      <h2>失败推送 <span class="dim">领取失败时发到手机</span></h2>
+      <div class="panel-actions"><button class="ghost" id="notifySave">保存</button></div>
+    </div>
+    <div class="tool-block" style="border-top:0">
+      <div class="opt"><span>启用推送</span><label class="switch small"><input type="checkbox" id="notifyEnabled"><span class="slider"></span></label></div>
+      <div class="tool-form" style="margin-top:8px"><input id="notifyWebhook" class="text-input" placeholder="Webhook 地址（POST JSON）"></div>
+      <div class="tool-form" style="margin-top:8px"><input id="notifyServerChan" class="text-input" placeholder="Server 酱 SendKey（SCT...）"></div>
     </div>
   </section>
 

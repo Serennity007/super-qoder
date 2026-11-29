@@ -17,6 +17,7 @@ DEFAULT_SETTINGS = {
     "keep_awake": False,
     "theme": "default",
     "wallpaper": "none",
+    "notify": {"enabled": False, "webhook": "", "serverchan": ""},
     "enhance": {"phrases": True, "stash": True, "auto_approve": False, "auto_continue": False},
 }
 

@@ -37,7 +37,7 @@ NIIF_INFO, NIIF_WARNING = 0x1, 0x2
 MF_STRING, MF_SEPARATOR, MF_CHECKED = 0x0, 0x800, 0x8
 TPM_RIGHTBUTTON, TPM_RETURNCMD = 0x2, 0x100
 
-ID_OPEN, ID_CLAIM, ID_AUTO, ID_QUIT, ID_INJECT = 1001, 1002, 1003, 1004, 1005
+ID_OPEN, ID_CLAIM, ID_AUTO, ID_QUIT, ID_INJECT, ID_UPDATE = 1001, 1002, 1003, 1004, 1005, 1006
 
 ERROR_ALREADY_EXISTS = 183
 MUTEX_NAME = "Local\\super-qoder-tray"
@@ -280,6 +280,23 @@ class TrayApp:
         self.refresh_tip()
         self.notify("自动领取已%s" % ("开启" if settings["auto_claim"] else "关闭"))
 
+    def check_update_async(self):
+        def worker():
+            try:
+                from . import update
+
+                info = update.about()
+                if info.get("error"):
+                    self.notify("检查更新失败：%s" % info["error"], flags=NIIF_WARNING)
+                elif info.get("update_available"):
+                    self.notify("发现新版本 %s，可在面板「关于」里下载" % info.get("latest"))
+                else:
+                    self.notify("已是最新版本 v%s" % info.get("version"))
+            except Exception as exc:  # noqa: BLE001
+                self.notify("检查更新失败：%s" % exc, flags=NIIF_WARNING)
+
+        threading.Thread(target=worker, name="super-qoder-update", daemon=True).start()
+
     def inject_async(self):
         """把面板挂进 Qoder 窗口；没带调试端口时会重启一次客户端。"""
         if getattr(self, "_injecting", False):
@@ -319,6 +336,7 @@ class TrayApp:
         auto = store.load_settings().get("auto_claim", True)
         user32.AppendMenuW(hmenu, MF_STRING, ID_OPEN, "打开面板")
         user32.AppendMenuW(hmenu, MF_STRING, ID_INJECT, "注入到 Qoder 界面")
+        user32.AppendMenuW(hmenu, MF_STRING, ID_UPDATE, "检查更新")
         user32.AppendMenuW(hmenu, MF_STRING, ID_CLAIM, "立即领取")
         user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
         user32.AppendMenuW(hmenu, MF_STRING | (MF_CHECKED if auto else 0), ID_AUTO, "自动领取")
@@ -337,6 +355,8 @@ class TrayApp:
             self.open_panel()
         elif command == ID_INJECT:
             self.inject_async()
+        elif command == ID_UPDATE:
+            self.check_update_async()
         elif command == ID_CLAIM:
             self.claim_async()
         elif command == ID_AUTO:

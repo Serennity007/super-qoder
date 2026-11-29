@@ -316,6 +316,42 @@
     }
   }
 
+  async function downloadUpdate() {
+    toast('正在下载更新包…');
+    try {
+      const res = await api('/api/update', { method: 'POST', body: JSON.stringify({ action: 'download' }) });
+      const r = res.result || {};
+      if (!r.downloaded) {
+        toast(r.reason === 'already-latest' ? '已经是最新版本' : '没有可下载的更新', 'ok');
+        return;
+      }
+      if ($('#aboutUpdate')) $('#aboutUpdate').textContent = r.version + ' 已解压到 ' + r.staged;
+      toast('更新包已下载并解压，退出托盘后覆盖安装', 'ok');
+    } catch (err) { toast(`下载失败：${err.message}`, 'err'); }
+  }
+
+  async function saveNotify() {
+    const cfg = {
+      enabled: $('#notifyEnabled') ? $('#notifyEnabled').checked : false,
+      webhook: $('#notifyWebhook') ? $('#notifyWebhook').value.trim() : '',
+      serverchan: $('#notifyServerChan') ? $('#notifyServerChan').value.trim() : '',
+    };
+    try {
+      await api('/api/notify', { method: 'POST', body: JSON.stringify({ action: 'save', config: cfg }) });
+      toast('推送设置已保存', 'ok');
+    } catch (err) { toast(`保存失败：${err.message}`, 'err'); }
+  }
+
+  async function loadNotify() {
+    try {
+      const res = await api('/api/notify', { method: 'POST', body: JSON.stringify({ action: 'get' }) });
+      const cfg = res.config || {};
+      if ($('#notifyEnabled')) $('#notifyEnabled').checked = !!cfg.enabled;
+      if ($('#notifyWebhook')) $('#notifyWebhook').value = cfg.webhook || '';
+      if ($('#notifyServerChan')) $('#notifyServerChan').value = cfg.serverchan || '';
+    } catch (err) { /* 忽略 */ }
+  }
+
   async function loadAbout() {
     try {
       const res = await api('/api/about', { method: 'POST', body: JSON.stringify({}) });
@@ -599,6 +635,10 @@
     $('#claimAllBtn').addEventListener('click', claimAll);
     $('#autoClaim').addEventListener('change', (e) => toggleAuto(e.target));
     $('#aboutLoad') && $('#aboutLoad').addEventListener('click', loadAbout);
+    $('#aboutDownload') && $('#aboutDownload').addEventListener('click', downloadUpdate);
+    $('#notifySave') && $('#notifySave').addEventListener('click', saveNotify);
+    $('#notifyEnabled') && $('#notifyEnabled').addEventListener('change', saveNotify);
+    loadNotify();
     $('#sessionLoad') && $('#sessionLoad').addEventListener('click', loadSessions);
     $('#modelLoad') && $('#modelLoad').addEventListener('click', loadModels);
     $('#accBind') && $('#accBind').addEventListener('click', bindAccount);

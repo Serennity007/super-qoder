@@ -135,6 +135,13 @@ def _record(site: str, label: str, ok: bool, credits: float, message: str,
     }
     if keep:
         store.append_history(entry)
+    if not ok:
+        try:
+            from . import notify
+
+            notify.send_failure("super-qoder 领取失败", message[:300])
+        except Exception:  # noqa: BLE001 - 推送失败不影响领取结果
+            pass
     store.log_line("%s %s %s" % (site, "OK" if ok else "FAIL", message))
     return entry
 

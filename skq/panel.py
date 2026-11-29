@@ -183,6 +183,33 @@ class Handler(BaseHTTPRequestHandler):
             enabled = power.set_keep_awake(bool(body.get("enabled")))
             return self._json({"ok": True, "keep_awake": enabled})
 
+        if path == "/api/update":
+            from . import updater
+
+            action = str(body.get("action") or "check")
+            try:
+                if action == "check":
+                    return self._json({"ok": True, "about": update_about()})
+                if action == "download":
+                    return self._json({"ok": True, "result": updater.download(force=bool(body.get("force")))})
+            except Exception as exc:  # noqa: BLE001
+                return self._error(400, str(exc))
+            return self._error(400, "unknown action")
+
+        if path == "/api/notify":
+            action = str(body.get("action") or "get")
+            settings = store.load_settings()
+            if action == "save":
+                incoming = body.get("config") if isinstance(body.get("config"), dict) else {}
+                current = dict(settings.get("notify") or {})
+                for key in ("enabled", "webhook", "serverchan"):
+                    if key in incoming:
+                        current[key] = bool(incoming[key]) if key == "enabled" else str(incoming[key]).strip()
+                settings["notify"] = current
+                store.save_settings(settings)
+                return self._json({"ok": True, "config": current})
+            return self._json({"ok": True, "config": settings.get("notify") or {}})
+
         if path == "/api/about":
             from . import update
 
@@ -259,6 +286,12 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         return self._send(200, target.read_bytes(), ctype)
 
+
+
+def update_about():
+    from . import update
+
+    return update.about()
 
 
 def _refresh_injects():
