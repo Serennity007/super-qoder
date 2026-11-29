@@ -37,7 +37,7 @@ NIIF_INFO, NIIF_WARNING = 0x1, 0x2
 MF_STRING, MF_SEPARATOR, MF_CHECKED = 0x0, 0x800, 0x8
 TPM_RIGHTBUTTON, TPM_RETURNCMD = 0x2, 0x100
 
-ID_OPEN, ID_CLAIM, ID_AUTO, ID_QUIT, ID_INJECT, ID_UPDATE = 1001, 1002, 1003, 1004, 1005, 1006
+ID_OPEN, ID_CLAIM, ID_AUTO, ID_QUIT, ID_INJECT, ID_UPDATE, ID_SYNC, ID_STATS = 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008
 
 ERROR_ALREADY_EXISTS = 183
 MUTEX_NAME = "Local\\super-qoder-tray"
@@ -280,6 +280,21 @@ class TrayApp:
         self.refresh_tip()
         self.notify("自动领取已%s" % ("开启" if settings["auto_claim"] else "关闭"))
 
+    def show_stats_async(self):
+        def worker():
+            try:
+                from . import service
+
+                st = service.state().get("stats") or {}
+                sites = "、".join("%s %s" % (x["label"], x["credits"]) for x in st.get("by_site") or [])
+                self.notify("近 14 天 %s 次成功，共 %s Credits%s"
+                            % (st.get("total_claims", 0), st.get("total_credits", 0),
+                               ("（" + sites + "）") if sites else ""))
+            except Exception as exc:  # noqa: BLE001
+                self.notify("统计读取失败：%s" % exc, flags=NIIF_WARNING)
+
+        threading.Thread(target=worker, name="super-qoder-stats", daemon=True).start()
+
     def check_update_async(self):
         def worker():
             try:
@@ -337,6 +352,8 @@ class TrayApp:
         user32.AppendMenuW(hmenu, MF_STRING, ID_OPEN, "打开面板")
         user32.AppendMenuW(hmenu, MF_STRING, ID_INJECT, "注入到 Qoder 界面")
         user32.AppendMenuW(hmenu, MF_STRING, ID_UPDATE, "检查更新")
+        user32.AppendMenuW(hmenu, MF_STRING, ID_SYNC, "立即同步界面")
+        user32.AppendMenuW(hmenu, MF_STRING, ID_STATS, "查看统计")
         user32.AppendMenuW(hmenu, MF_STRING, ID_CLAIM, "立即领取")
         user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
         user32.AppendMenuW(hmenu, MF_STRING | (MF_CHECKED if auto else 0), ID_AUTO, "自动领取")
@@ -355,6 +372,10 @@ class TrayApp:
             self.open_panel()
         elif command == ID_INJECT:
             self.inject_async()
+        elif command == ID_SYNC:
+            self.inject_async()
+        elif command == ID_STATS:
+            self.show_stats_async()
         elif command == ID_UPDATE:
             self.check_update_async()
         elif command == ID_CLAIM:

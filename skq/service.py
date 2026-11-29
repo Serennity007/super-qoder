@@ -197,5 +197,12 @@ def claim_site(site: str) -> dict:
 
 
 def claim_all() -> list:
+    """两个站点并发领（不同客户端，互不影响）。"""
+    from concurrent.futures import ThreadPoolExecutor
+
     settings = store.load_settings()
-    return [claim_site(site) for site in settings.get("sites", SITE_ORDER)]
+    sites = [site for site in settings.get("sites", SITE_ORDER) if site in auth.SITES]
+    if len(sites) <= 1:
+        return [claim_site(site) for site in sites]
+    with ThreadPoolExecutor(max_workers=len(sites)) as pool:
+        return list(pool.map(claim_site, sites))

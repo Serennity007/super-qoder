@@ -190,6 +190,19 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if action == "check":
                     return self._json({"ok": True, "about": update_about()})
+                if action == "apply":
+                    result = updater.apply(str(body.get("staged") or ""))
+                    hook = getattr(self.server, "on_quit", None)
+
+                    def _quit_soon():
+                        import time as _t
+
+                        _t.sleep(1.2)
+                        if hook:
+                            hook()
+
+                    threading.Thread(target=_quit_soon, daemon=True).start()
+                    return self._json({"ok": True, "result": result})
                 if action == "download":
                     return self._json({"ok": True, "result": updater.download(force=bool(body.get("force")))})
             except Exception as exc:  # noqa: BLE001
