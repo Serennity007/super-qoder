@@ -78,6 +78,35 @@ def _next_run_text() -> str:
     return "%s（明天）" % times[0]
 
 
+def cmd_claim_accounts(args) -> int:
+    """按账号快照逐个切换并领取（每个账号会重启一次客户端，比较慢）。"""
+    from skq import accounts as acc
+
+    rows = acc.list_accounts()
+    if not rows:
+        print("还没有账号快照，先 account bind")
+        return 2
+    results = []
+    for row in rows:
+        name = row["name"]
+        print("→ 切换到 %s ..." % name)
+        try:
+            acc.use(name, relaunch=True)
+        except Exception as exc:  # noqa: BLE001
+            print("  切换失败：%s" % exc)
+            results.append({"name": name, "ok": False, "message": str(exc)})
+            continue
+        try:
+            out = service.claim_site(row.get("site") or "cn")
+        except Exception as exc:  # noqa: BLE001
+            out = {"ok": False, "message": str(exc), "credits": 0}
+        out["name"] = name
+        results.append(out)
+        print("  %s %s" % ("✓" if out.get("ok") else "✗", out.get("message")))
+    ok = all(r.get("ok") for r in results)
+    return 0 if ok else 1
+
+
 def cmd_claim(args) -> int:
     sites = [args.site] if args.site else list(auth.SITES)
     if not args.site:
@@ -310,7 +339,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("claim", help="立即领取（幂等）")
     p.add_argument("--site", choices=["cn", "global"], help="只领某个站点")
     p.add_argument("--quiet", action="store_true", help="静默写日志（计划任务用）")
-    p.set_defaults(func=cmd_claim)
+    p.add_argument("--accounts", action="store_true", help="按账号快照逐个切换领取（每个账号会重启客户端）")
+    p.set_defaults(func=lambda a: cmd_claim_accounts(a) if getattr(a, "accounts", False) else cmd_claim(a))
 
     p = sub.add_parser("doctor", help="自检登录态与接口")
     p.set_defaults(func=cmd_doctor)

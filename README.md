@@ -9,6 +9,8 @@
 - 小窗：面板用 Chrome / Edge 的应用模式打开，独立窗口，没有地址栏和标签页
 - 多账号：登录态快照/点切即用/加密导入导出（仿 WorkDaddy）
 - 增强：防休眠、快捷短语、输入框插件（短语/暂存）、免打扰、自动续接、色调主题
+- 更新：面板一键下载新版 zip 并解压到暂存区；托盘右键可查更新
+- 推送：领取失败时发 Webhook / Server 酱到手机
 - 只读：只读本机客户端的登录态文件，不上传、不打印 token
 
 > 它不是一个浏览器扩展。Qoder 的领取接口只认桌面端的登录态，官方活动页也写明领取渠道仅限桌面端 / 移动端 / IDE，网页里拿不到可用的凭证，所以做成"本机小工具 + 注入面板 + 托盘"。
@@ -129,7 +131,7 @@ python super_qoder.py inject --site cn
 | `python super_qoder.py panel` | 打开面板（浏览器标签页） |
 | `python super_qoder.py panel --window` | 打开面板（独立小窗） |
 | `python super_qoder.py status` | 两个站点状态，`--json` 输出机器可读 |
-| `python super_qoder.py claim` | 领取，`--site cn/global` 只领一个，`--quiet` 静默写日志 |
+| `python super_qoder.py claim` | 领取，`--site cn/global` 只领一个，`--quiet` 静默写日志，`--accounts` 按账号快照逐个切换领取 |
 | `python super_qoder.py account ...` | 多账号快照：list / bind / use / unbind / export / import |
 | `python super_qoder.py awake on\|off` | 防休眠开关 |
 | `python super_qoder.py doctor` | 自检登录态、接口、解密能力 |
@@ -268,6 +270,14 @@ python super_qoder.py sessions export <会话id> --path .\s.json
 | 灰阶 | `saturate(0) contrast(1.02)` |
 
 > 做法是对 `#root` 加 CSS 滤镜——Qoder 的颜色变量是哈希命名（`--q59ee89` 这种）且大量走渐变/透明，逐变量替换太脆；滤镜方案不碰布局、随时可回退。毛玻璃和自定义壁纸还没做（需要改面板透明度，风险更高）。
+
+## 更新与推送
+
+**一键更新**：关于页点「下载更新」→ 拉最新 Release 的 zip、解压到 `%LOCALAPPDATA%\super-qoder\update\staged\`，并给出替换提示。不自动覆盖正在运行的进程（容易把托盘自己写坏），最后一步你退出托盘后手动覆盖 + 跑 `install.ps1`。
+
+**托盘检查更新**：右键菜单「检查更新」，气泡直接告诉你「已是最新 v1.6.0」或「发现新版本」。
+
+**失败推送**：面板「失败推送」里填 Webhook（POST JSON：`{source, level, title, message, ts}`）或 Server 酱 SendKey（`SCT...`），勾上启用。只有**领取失败**才推，成功不打扰。
 
 ## 领取统计
 
