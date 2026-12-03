@@ -1,5 +1,24 @@
 # super-qoder
 
+> **每天 10:00，Qoder 会发 100 Credits；到次日 10:00 没领，就没了。**
+> super-qoder 让它变成一件不用你操心的事：装完，托盘常驻，到点自动领。
+
+[![Release](https://img.shields.io/github/v/release/Serennity007/super-qoder?label=release)](https://github.com/Serennity007/super-qoder/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4)]()
+
+**在线体验**：[super-qoder-y92fway1uml.qoder.zone](https://super-qoder-y92fway1uml.qoder.zone) —— 不用安装，点开就能玩演示面板
+
+**三个它替你解决的问题**
+
+1. **记不住时间**——计划任务每天 10:05 起跑 6 次，幂等，不会重复领
+2. **切窗口太烦**——面板直接注入 Qoder 侧边栏，不用另外开软件
+3. **不知道为啥没领到**——面板写清楚是"本轮已领""服务端无活动"还是"登录态过期"
+
+**它不做什么**：不改官方安装包、不上传任何数据、不碰云端；账号快照与领取记录全部留在本机。
+
+---
+
 给 **Qoder CN** 和 **Qoder（国际版）** 用的每日 Credits 自动领取小工具：读本机客户端的登录态，每天 10:00 窗口一开就自动领；常驻托盘，点一下就能开面板看状态、补领、查记录。
 
 - 双站点：`Qoder CN` + `Qoder`（国际版），各自独立判断
