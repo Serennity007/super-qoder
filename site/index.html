@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>super-qoder · Qoder 每日积分自动领取的桌面增强工具</title>
+<meta name="description" content="super-qoder 是一个 Windows 桌面小工具：托盘常驻、向 Qoder 界面注入侧边栏，并在每天窗口开启时自动领取 100 Credits。开源、不改官方安装包、数据只在本机。">
+<meta name="theme-color" content="#08090f">
+<meta property="og:title" content="super-qoder · Qoder 每日积分自动领取">
+<meta property="og:description" content="托盘常驻 · 侧边栏注入 · 自动领取。Windows 桌面增强工具，开源。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230d0f18'/%3E%3Cpath d='M9 20.5c0 2 1.9 3.2 4.6 3.2 3 0 4.9-1.4 4.9-3.5 0-1.9-1.4-2.9-4.3-3.5l-1.6-.3c-1.6-.3-2.3-.8-2.3-1.7 0-1.1 1.1-1.8 2.8-1.8 1.8 0 2.9.8 3 2.1h3.1c-.1-2.9-2.4-4.7-6.1-4.7-3.4 0-5.8 1.7-5.8 4.4 0 2 1.4 3.2 4.1 3.7l1.6.3c1.7.3 2.4.8 2.4 1.7 0 1.1-1.1 1.8-2.9 1.8-1.9 0-3.1-.8-3.2-2.2H9z' fill='url(%23g)'/%3E%3Ccircle cx='23' cy='10' r='3' fill='%2322d3ee'/%3E%3C/svg%3E">
+<style>
+/* ============ 设计令牌（Nudge 变量在 :root，业务样式全部消费） ============ */
+:root{
+  --site-bg:#08090f;
+  --site-fg:#e9ebf5;
+  --site-accent:#7c5cff;
+  --site-on-accent:#ffffff;
+  --site-surface:#10121c;
+  --site-muted:#8b90a8;
+  --site-border:rgba(124,92,255,.20);
+  --site-font:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --site-radius:14px;
+  --site-space:1;
+  --site-type:1;
+  --site-motion:1;
+
+  --sp:calc(24px * var(--site-space,1));
+  --dur:calc(180ms * var(--site-motion,1));
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+
+  /* 主题派生色：靛紫 → 青 是产品标识色，其余为语义色 */
+  --cyan:#22d3ee;
+  --violet:#a855f7;
+  --ok:#34d399;
+  --warn:#f5a524;
+  --danger:#ff5c7a;
+  --info:#4c8dff;
+  --surface-2:#161927;
+  --surface-3:#1c2033;
+  --hairline:rgba(233,235,245,.08);
+  --grad:linear-gradient(100deg,var(--site-accent),var(--cyan));
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--site-bg);
+  color:var(--site-fg);
+  font-family:var(--site-font);
+  font-size:calc(15px * var(--site-type,1));
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4{margin:0;line-height:1.2;font-weight:650;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+ul{margin:0;padding:0;list-style:none}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:6px}
+
+/* 滚动条用站点自己的视觉语言 */
+*{scrollbar-width:thin;scrollbar-color:rgba(124,92,255,.45) rgba(233,235,245,.05)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:rgba(233,235,245,.04)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--site-accent),#4a7fd6);border-radius:99px;border:2px solid var(--site-bg)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--site-accent),var(--cyan))}
+
+/* ============ 背景层 ============ */
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.bg::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(124,92,255,.22), transparent 62%),
+    radial-gradient(760px 460px at 92% 4%, rgba(34,211,238,.13), transparent 60%),
+    radial-gradient(700px 700px at 70% 108%, rgba(168,85,247,.10), transparent 62%);
+}
+.bg::after{
+  content:"";position:absolute;inset:0;opacity:.5;
+  background-image:linear-gradient(var(--hairline) 1px,transparent 1px),linear-gradient(90deg,var(--hairline) 1px,transparent 1px);
+  background-size:64px 64px;
+  mask-image:radial-gradient(1100px 700px at 50% 0%,#000 10%,transparent 78%);
+  -webkit-mask-image:radial-gradient(1100px 700px at 50% 0%,#000 10%,transparent 78%);
+}
+
+/* ============ 布局 ============ */
+.wrap{width:min(1180px,100% - calc(var(--sp) * 1.6));margin-inline:auto}
+section{scroll-margin-top:88px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp);flex-wrap:wrap;margin-bottom:calc(var(--sp) * .9)}
+.sec-title{font-size:calc(26px * var(--site-type,1))}
+.sec-sub{color:var(--site-muted);font-size:calc(14px * var(--site-type,1));max-width:62ch;margin-top:6px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:calc(12px * var(--site-type,1));letter-spacing:.14em;text-transform:uppercase;
+  color:var(--cyan);font-family:var(--mono);
+}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--grad)}
+
+/* ============ 导航 ============ */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:60;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  background:rgba(8,9,15,.72);
+  border-bottom:1px solid transparent;
+  transition:border-color var(--dur) ease,background var(--dur) ease;
+}
+.nav.stuck{border-bottom-color:var(--site-border);background:rgba(8,9,15,.9)}
+.nav-in{display:flex;align-items:center;gap:calc(var(--sp) * .7);height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:calc(16px * var(--site-type,1))}
+.mark{width:28px;height:28px;border-radius:9px;background:var(--surface-2);border:1px solid var(--site-border);display:grid;place-items:center;flex:none}
+.mark svg{width:18px;height:18px;display:block}
+.nav-links{display:flex;gap:4px;margin-left:auto}
+.nav-links a{
+  padding:7px 12px;border-radius:99px;font-size:calc(14px * var(--site-type,1));color:var(--site-muted);
+  transition:color var(--dur) ease,background var(--dur) ease;
+}
+.nav-links a:hover{color:var(--site-fg);background:rgba(233,235,245,.06)}
+.nav-links a.active{color:var(--site-fg);background:rgba(124,92,255,.16);box-shadow:inset 0 0 0 1px var(--site-border)}
+.nav .btn{padding:8px 16px;font-size:calc(14px * var(--site-type,1))}
+
+/* ============ 按钮 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 22px;border-radius:99px;font-weight:600;font-size:calc(15px * var(--site-type,1));
+  border:1px solid var(--site-border);background:var(--surface-2);color:var(--site-fg);
+  transition:transform var(--dur) ease,border-color var(--dur) ease,background var(--dur) ease,box-shadow var(--dur) ease,opacity var(--dur) ease;
+  white-space:nowrap;
+}
+.btn:hover{border-color:rgba(124,92,255,.5);background:var(--surface-3);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn svg{width:17px;height:17px;flex:none}
+.btn-primary{
+  background:var(--grad);color:var(--site-on-accent);border-color:transparent;
+  box-shadow:0 8px 26px -12px rgba(124,92,255,.9);
+}
+.btn-primary:hover{background:var(--grad);filter:brightness(1.08);box-shadow:0 12px 30px -12px rgba(124,92,255,1)}
+.btn-sm{padding:6px 13px;font-size:calc(13px * var(--site-type,1));border-radius:9px;font-weight:550}
+.btn-danger:hover{border-color:rgba(255,92,122,.55);color:#ffb3c1;background:rgba(255,92,122,.1)}
+.btn[disabled]{opacity:.55;cursor:not-allowed;transform:none!important}
+.btn-ghost{background:transparent}
+
+/* ============ Hero ============ */
+.hero{padding:calc(64px + var(--sp) * 2.6) 0 calc(var(--sp) * 2)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:calc(var(--sp) * 2);align-items:center}
+.hero h1{
+  font-size:calc(46px * var(--site-type,1));line-height:1.14;margin:calc(var(--sp) * .6) 0 calc(var(--sp) * .7);
+  letter-spacing:-.03em;font-weight:700;
+}
+.hero h1 .grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-sub{color:#b6bad0;font-size:calc(16.5px * var(--site-type,1));max-width:56ch}
+.hero-sub b{color:var(--site-fg);font-weight:600}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:calc(var(--sp) * 1.1)}
+.hero-meta{display:flex;gap:calc(var(--sp) * .9);flex-wrap:wrap;margin-top:calc(var(--sp) * 1.2);padding-top:calc(var(--sp) * .8);border-top:1px solid var(--hairline)}
+.hero-meta div{display:flex;flex-direction:column;gap:2px}
+.hero-meta .n{font-family:var(--mono);font-size:calc(19px * var(--site-type,1));font-weight:600;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-meta .l{font-size:calc(12.5px * var(--site-type,1));color:var(--site-muted)}
+
+/* Hero 右侧：侧边栏注入示意 */
+.inject{
+  border:1px solid var(--site-border);border-radius:var(--site-radius);
+  background:linear-gradient(180deg,var(--surface-2),var(--site-surface));
+  padding:14px;box-shadow:0 30px 70px -40px rgba(0,0,0,.95);
+}
+.inject-cap{display:flex;align-items:center;justify-content:space-between;font-size:calc(11.5px * var(--site-type,1));color:var(--site-muted);font-family:var(--mono);margin-bottom:10px}
+.inject-body{display:grid;grid-template-columns:44px 1fr;gap:10px;background:var(--site-bg);border:1px solid var(--hairline);border-radius:10px;padding:10px;min-height:210px}
+.rail{display:flex;flex-direction:column;gap:8px;align-items:center;padding-top:4px;border-right:1px solid var(--hairline);padding-right:8px}
+.rail i{width:26px;height:26px;border-radius:8px;background:rgba(233,235,245,.06);display:grid;place-items:center}
+.rail i svg{width:14px;height:14px;color:var(--site-muted)}
+.rail i.on{background:rgba(124,92,255,.2);box-shadow:inset 0 0 0 1px rgba(124,92,255,.55)}
+.rail i.on svg{color:var(--cyan)}
+.inject-panel{display:flex;flex-direction:column;gap:8px}
+.inject-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-radius:9px;background:rgba(233,235,245,.035);font-size:calc(12.5px * var(--site-type,1))}
+.inject-row.hi{background:rgba(124,92,255,.14);box-shadow:inset 0 0 0 1px var(--site-border)}
+.inject-row .k{color:var(--site-muted)}
+.inject-row .v{font-family:var(--mono);font-weight:600}
+.inject-note{font-size:calc(11.5px * var(--site-type,1));color:var(--site-muted);margin-top:10px;text-align:right}
+
+/* ============ 演示面板 ============ */
+.demo{padding:calc(var(--sp) * 1.6) 0 calc(var(--sp) * 2)}
+.panel{
+  --p-a:var(--site-accent);
+  --p-b:var(--cyan);
+  --p-glow:rgba(124,92,255,.30);
+  border:1px solid var(--site-border);
+  border-radius:calc(var(--site-radius) + 4px);
+  background:linear-gradient(180deg,var(--surface-2) 0%,var(--site-surface) 46%);
+  box-shadow:0 40px 90px -50px rgba(0,0,0,1), inset 0 1px 0 rgba(233,235,245,.05);
+  overflow:hidden;
+  transition:box-shadow var(--dur) ease,border-color var(--dur) ease;
+}
+.panel[data-theme="aurora"]{--p-a:#a855f7;--p-b:#e879f9;--p-glow:rgba(168,85,247,.34);border-color:rgba(168,85,247,.3)}
+.panel[data-theme="deepsea"]{--p-a:#0ea5e9;--p-b:#2dd4bf;--p-glow:rgba(45,212,191,.30);border-color:rgba(45,212,191,.28)}
+.panel-bar{
+  display:flex;align-items:center;gap:12px;padding:12px 16px;
+  border-bottom:1px solid var(--hairline);
+  background:linear-gradient(90deg,rgba(124,92,255,.10),transparent 60%);
+}
+.panel[data-theme="aurora"] .panel-bar{background:linear-gradient(90deg,rgba(168,85,247,.14),transparent 60%)}
+.panel[data-theme="deepsea"] .panel-bar{background:linear-gradient(90deg,rgba(45,212,191,.12),transparent 60%)}
+.panel-bar .name{font-weight:650;font-size:calc(14px * var(--site-type,1))}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;
+  font-size:calc(11.5px * var(--site-type,1));font-family:var(--mono);
+  border:1px solid var(--hairline);background:rgba(233,235,245,.05);color:var(--site-muted);
+}
+.chip.ok{color:#8ff0c8;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.12)}
+.chip.warn{color:#ffd79a;border-color:rgba(245,165,36,.35);background:rgba(245,165,36,.12)}
+.chip.off{color:#a3a8bf;border-color:var(--hairline);background:rgba(233,235,245,.04)}
+.chip.live{color:#bcd0ff;border-color:rgba(76,141,255,.35);background:rgba(76,141,255,.12)}
+.badge-demo{
+  margin-left:auto;display:inline-flex;align-items:center;gap:7px;
+  padding:5px 11px;border-radius:99px;font-size:calc(11.5px * var(--site-type,1));font-family:var(--mono);
+  color:#ffd79a;border:1px dashed rgba(245,165,36,.5);background:rgba(245,165,36,.09);white-space:nowrap;
+}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+
+.panel-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--hairline)}
+.tool-label{font-size:calc(12px * var(--site-type,1));color:var(--site-muted);font-family:var(--mono)}
+.seg{display:inline-flex;padding:3px;gap:3px;border:1px solid var(--hairline);border-radius:10px;background:rgba(8,9,15,.6)}
+.seg button{padding:5px 12px;border-radius:7px;font-size:calc(12.5px * var(--site-type,1));color:var(--site-muted);transition:all var(--dur) ease}
+.seg button:hover{color:var(--site-fg)}
+.seg button[aria-pressed="true"]{color:var(--site-on-accent);background:linear-gradient(100deg,var(--p-a),var(--p-b));font-weight:600}
+.tools-right{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+
+.panel-body{padding:16px;display:grid;gap:14px}
+.panel.min .panel-body,.panel.min .panel-tools{display:none}
+.tray-strip{display:none;align-items:center;gap:12px;padding:16px;color:var(--site-muted);font-size:calc(13.5px * var(--site-type,1))}
+.panel.min .tray-strip{display:flex}
+.tray-strip svg{width:18px;height:18px;color:var(--p-b);flex:none}
+
+.sites{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.site{
+  border:1px solid var(--hairline);border-radius:var(--site-radius);padding:16px;
+  background:linear-gradient(180deg,rgba(233,235,245,.045),rgba(233,235,245,.015));
+  position:relative;overflow:hidden;transition:border-color var(--dur) ease,transform var(--dur) ease;
+}
+.site::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--p-a),var(--p-b));opacity:.85}
+.site.idle::before{background:rgba(233,235,245,.16)}
+.site:hover{border-color:var(--site-border)}
+.site-top{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.site-top .nm{font-weight:650;font-size:calc(15px * var(--site-type,1))}
+.site-top .chip{margin-left:auto}
+.amount{display:flex;align-items:baseline;gap:8px}
+.amount .num{font-family:var(--mono);font-size:calc(34px * var(--site-type,1));font-weight:700;letter-spacing:-.02em;line-height:1}
+.amount .unit{font-size:calc(13px * var(--site-type,1));color:var(--site-muted)}
+.site.claimed .amount .num{background:linear-gradient(100deg,var(--p-a),var(--p-b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.amount-lbl{font-size:calc(12.5px * var(--site-type,1));color:var(--site-muted);margin-top:6px}
+.site dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:14px 0 0;font-size:calc(12.5px * var(--site-type,1))}
+.site dt{color:var(--site-muted)}
+.site dd{margin:0;font-family:var(--mono);text-align:right;color:#cfd3e6}
+.site-foot{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)}
+
+.claimbar{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:14px 16px;border-radius:var(--site-radius);
+  border:1px solid var(--site-border);
+  background:linear-gradient(100deg,var(--p-glow),transparent 70%);
+}
+.claimbar .txt{font-size:calc(13px * var(--site-type,1));color:#c3c7dc;min-width:0}
+.claimbar .txt b{color:var(--site-fg)}
+.claimbar .btn{margin-left:auto}
+.spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px}
+.card{border:1px solid var(--hairline);border-radius:var(--site-radius);background:rgba(233,235,245,.025);padding:16px}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.card-h h3{font-size:calc(14.5px * var(--site-type,1))}
+.card-h .chip{margin-left:auto}
+
+/* 统计 */
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+.stat .n{font-family:var(--mono);font-size:calc(21px * var(--site-type,1));font-weight:650;line-height:1.2}
+.stat .l{font-size:calc(11.5px * var(--site-type,1));color:var(--site-muted)}
+.stat.a .n{color:var(--p-b)}
+.stat.b .n{color:#ffd79a}
+.stat.c .n{color:#8ff0c8}
+
+.chart{position:relative;height:168px;display:flex;align-items:flex-end;gap:5px;padding-top:22px}
+.bar{
+  position:relative;flex:1 1 0;min-width:0;height:100%;
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;
+  background:none;padding:0;border-radius:6px 6px 3px 3px;
+}
+.bar .fill{
+  border-radius:5px 5px 2px 2px;min-height:3px;
+  transition:height var(--dur) ease,filter var(--dur) ease,opacity var(--dur) ease;
+}
+.bar:hover .fill,.bar:focus-visible .fill{filter:brightness(1.25)}
+.bar .base{height:2px;background:rgba(233,235,245,.12);border-radius:2px;margin-top:3px}
+.bar.miss .fill{background:repeating-linear-gradient(135deg,rgba(233,235,245,.20) 0 4px,rgba(233,235,245,.05) 4px 8px)}
+.bar.part .fill{background:repeating-linear-gradient(135deg,var(--warn) 0 5px,rgba(245,165,36,.45) 5px 10px)}
+.bar.pending .fill{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(245,165,36,.65);border-radius:5px}
+.bar .tip{
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);
+  background:var(--surface-3);border:1px solid var(--site-border);border-radius:9px;
+  padding:6px 10px;font-size:calc(11.5px * var(--site-type,1));white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity var(--dur) ease,transform var(--dur) ease;z-index:5;
+  box-shadow:0 12px 26px -14px #000;font-family:var(--mono);
+}
+.bar:hover .tip,.bar:focus-visible .tip{opacity:1;transform:translateX(-50%) translateY(0)}
+.bar:first-child .tip{left:0;transform:translateX(0) translateY(4px)}
+.bar:first-child:hover .tip,.bar:first-child:focus-visible .tip{transform:translateX(0) translateY(0)}
+.bar:last-child .tip{left:auto;right:0;transform:translateX(0) translateY(4px)}
+.bar:last-child:hover .tip,.bar:last-child:focus-visible .tip{transform:translateX(0) translateY(0)}
+.xaxis{display:flex;gap:5px;margin-top:8px}
+.xaxis span{flex:1 1 0;text-align:center;font-size:calc(10px * var(--site-type,1));color:var(--site-muted);font-family:var(--mono);min-width:0;overflow:hidden}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline);font-size:calc(11.5px * var(--site-type,1));color:var(--site-muted)}
+.legend i{width:14px;height:9px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:middle}
+.legend .l1{background:linear-gradient(90deg,var(--p-a),var(--p-b))}
+.legend .l2{background:repeating-linear-gradient(135deg,var(--warn) 0 4px,rgba(245,165,36,.45) 4px 8px)}
+.legend .l3{background:repeating-linear-gradient(135deg,rgba(233,235,245,.22) 0 4px,rgba(233,235,245,.05) 4px 8px)}
+
+/* 账号快照 */
+.acct{display:flex;align-items:center;gap:10px;padding:10px;border-radius:11px;border:1px solid var(--hairline);background:rgba(8,9,15,.45);transition:border-color var(--dur) ease,background var(--dur) ease}
+.acct + .acct{margin-top:9px}
+.acct.cur{border-color:var(--site-border);background:linear-gradient(100deg,var(--p-glow),rgba(8,9,15,.45) 70%)}
+.av{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:calc(13px * var(--site-type,1));background:linear-gradient(140deg,var(--p-a),var(--p-b));color:#fff;flex:none}
+.acct .info{min-width:0;flex:1}
+.acct .nm{font-size:calc(13.5px * var(--site-type,1));font-weight:600;display:flex;align-items:center;gap:7px}
+.acct .em{font-size:calc(11.5px * var(--site-type,1));color:var(--site-muted);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .acts{display:flex;gap:6px;flex:none}
+.empty{text-align:center;padding:22px 10px;color:var(--site-muted);font-size:calc(13px * var(--site-type,1))}
+.empty svg{width:26px;height:26px;opacity:.5;display:block;margin:0 auto 8px}
+
+/* ============ 功能 ============ */
+.features{padding:calc(var(--sp) * 2) 0}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.fcard{
+  border:1px solid var(--hairline);border-radius:var(--site-radius);padding:18px;
+  background:linear-gradient(180deg,rgba(233,235,245,.04),rgba(233,235,245,.012));
+  transition:transform var(--dur) ease,border-color var(--dur) ease,background var(--dur) ease;
+  position:relative;overflow:hidden;
+}
+.fcard::after{content:"";position:absolute;inset:auto 0 0 0;height:1px;background:var(--grad);opacity:0;transition:opacity var(--dur) ease}
+.fcard:hover{transform:translateY(-3px);border-color:var(--site-border);background:linear-gradient(180deg,rgba(124,92,255,.10),rgba(233,235,245,.015))}
+.fcard:hover::after{opacity:1}
+.ficon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(124,92,255,.14);border:1px solid var(--site-border);margin-bottom:12px}
+.ficon svg{width:20px;height:20px;color:var(--cyan)}
+.fcard:nth-child(4n+2) .ficon{background:rgba(34,211,238,.12);border-color:rgba(34,211,238,.28)}
+.fcard:nth-child(4n+2) .ficon svg{color:#a78bfa}
+.fcard:nth-child(4n+3) .ficon{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.26)}
+.fcard:nth-child(4n+3) .ficon svg{color:var(--ok)}
+.fcard:nth-child(4n+4) .ficon{background:rgba(245,165,36,.12);border-color:rgba(245,165,36,.26)}
+.fcard:nth-child(4n+4) .ficon svg{color:var(--warn)}
+.fcard h3{font-size:calc(15px * var(--site-type,1));margin-bottom:6px}
+.fcard p{font-size:calc(13px * var(--site-type,1));color:var(--site-muted);line-height:1.6}
+
+/* ============ 原理 ============ */
+.how{padding:calc(var(--sp) * 2) 0 calc(var(--sp) * 2.4)}
+.steps{display:grid;gap:0;border:1px solid var(--hairline);border-radius:var(--site-radius);overflow:hidden;background:rgba(233,235,245,.02)}
+.step{display:grid;grid-template-columns:64px 1fr;gap:var(--sp);padding:calc(var(--sp) * .9) calc(var(--sp) * .9);align-items:start}
+.step + .step{border-top:1px solid var(--hairline)}
+.step .idx{
+  width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
+  font-family:var(--mono);font-weight:700;font-size:calc(16px * var(--site-type,1));
+  background:linear-gradient(140deg,rgba(124,92,255,.22),rgba(34,211,238,.14));
+  border:1px solid var(--site-border);color:var(--site-fg);
+}
+.step h3{font-size:calc(16px * var(--site-type,1));margin-bottom:5px}
+.step p{color:var(--site-muted);font-size:calc(13.5px * var(--site-type,1));max-width:78ch}
+.step code{font-family:var(--mono);font-size:.92em;color:#bcd0ff;background:rgba(76,141,255,.12);padding:1px 6px;border-radius:5px}
+
+/* ============ 页脚 ============ */
+footer{border-top:1px solid var(--hairline);background:rgba(8,9,15,.6);padding:calc(var(--sp) * 1.4) 0 calc(var(--sp) * 1.6)}
+.foot{display:flex;gap:var(--sp);justify-content:space-between;flex-wrap:wrap;align-items:flex-start}
+.foot-l{max-width:52ch}
+.foot-links{display:flex;gap:18px;flex-wrap:wrap;font-size:calc(13.5px * var(--site-type,1))}
+.foot-links a{color:var(--site-muted);display:inline-flex;align-items:center;gap:7px;transition:color var(--dur) ease}
+.foot-links a:hover{color:var(--cyan)}
+.foot-links svg{width:15px;height:15px}
+.disclaimer{margin-top:calc(var(--sp) * .9);padding-top:calc(var(--sp) * .7);border-top:1px solid var(--hairline);color:#767b93;font-size:calc(12.5px * var(--site-type,1));line-height:1.7}
+
+/* ============ Toast ============ */
+.toasts{position:fixed;right:20px;bottom:20px;z-index:90;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 32px));pointer-events:none}
+.toast{
+  pointer-events:auto;display:flex;gap:11px;align-items:flex-start;
+  padding:13px 14px;border-radius:var(--site-radius);
+  background:var(--surface-3);border:1px solid var(--site-border);
+  box-shadow:0 22px 50px -22px #000;
+  animation:tin calc(var(--dur) * 1.6) cubic-bezier(.2,.9,.3,1);
+}
+.toast.out{animation:tout var(--dur) ease forwards}
+@keyframes tin{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes tout{to{opacity:0;transform:translateY(8px) scale(.98)}}
+.toast .ic{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;margin-top:1px}
+.toast .ic svg{width:13px;height:13px}
+.toast.ok .ic{background:rgba(52,211,153,.18);color:var(--ok)}
+.toast.info .ic{background:rgba(76,141,255,.18);color:var(--info)}
+.toast.warn .ic{background:rgba(245,165,36,.18);color:var(--warn)}
+.toast.danger .ic{background:rgba(255,92,122,.18);color:var(--danger)}
+.toast .bd{min-width:0;flex:1}
+.toast .tt{font-size:calc(13.5px * var(--site-type,1));font-weight:600}
+.toast .ds{font-size:calc(12.5px * var(--site-type,1));color:var(--site-muted);margin-top:2px;word-break:break-word}
+.toast .undo{margin-top:8px}
+.toast .x{color:var(--site-muted);padding:2px;line-height:0;border-radius:6px;flex:none}
+.toast .x:hover{color:var(--site-fg)}
+.toast .x svg{width:14px;height:14px}
+
+/* ============ 响应式 ============ */
+@media (max-width:1000px){
+  .hero-grid{grid-template-columns:1fr;gap:calc(var(--sp) * 1.4)}
+  .hero h1{font-size:calc(36px * var(--site-type,1))}
+  .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cols{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .nav-links{display:none}
+  .nav .btn{margin-left:auto}
+  .hero{padding-top:calc(64px + var(--sp) * 1.6)}
+  .hero h1{font-size:calc(29px * var(--site-type,1))}
+  .sites{grid-template-columns:1fr}
+  .claimbar .btn{margin-left:0;width:100%}
+  .fgrid{grid-template-columns:1fr}
+  .step{grid-template-columns:1fr;gap:12px}
+  .toasts{right:12px;left:12px;bottom:12px;width:auto}
+  .panel-bar{flex-wrap:wrap}
+  .badge-demo{margin-left:0;order:3;width:100%;justify-content:center}
+  .xaxis span:nth-child(even){visibility:hidden}
+  .hero-meta{gap:calc(var(--sp) * .7)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .spin{animation:spin .7s linear infinite!important}
+}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="super-qoder 首页">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs><path d="M6 16.2c0 2 1.9 3.4 4.7 3.4 3.1 0 5.1-1.5 5.1-3.7 0-2-1.4-3-4.4-3.6l-1.7-.3c-1.6-.3-2.3-.8-2.3-1.7 0-1.1 1.1-1.8 2.8-1.8 1.8 0 3 .8 3.1 2.2h3.1c-.1-3-2.5-4.9-6.2-4.9-3.5 0-5.9 1.8-5.9 4.6 0 2 1.4 3.3 4.2 3.8l1.7.3c1.7.3 2.4.8 2.4 1.7 0 1.1-1.1 1.8-3 1.8-1.9 0-3.1-.8-3.2-2.3H6z" fill="url(#mg)"/><circle cx="18.5" cy="6.5" r="2.6" fill="#22d3ee"/></svg>
+      </span>
+      super-qoder
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#demo" data-spy="demo">在线演示</a>
+      <a href="#features" data-spy="features">功能一览</a>
+      <a href="#how" data-spy="how">工作原理</a>
+    </nav>
+    <a class="btn btn-primary" href="https://github.com/Serennity007/super-qoder/releases" target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+      下载
+    </a>
+  </div>
+</header>
+
+<main>
+<!-- ===================== Hero ===================== -->
+<section id="top" class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">Windows 桌面增强 · 开源</span>
+      <h1>Qoder 每天 <span class="grad">100 Credits</span>，交给 super-qoder 自动领</h1>
+      <p class="hero-sub">super-qoder 是一个 <b>Windows 桌面小工具</b>：托盘常驻后台，向 Qoder 界面注入侧边栏，并在每天的领取窗口开启时<b>自动完成领取</b>。你不用记时间，也不用每天点一次。</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#features">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          查看功能
+        </a>
+        <a class="btn" href="https://github.com/Serennity007/super-qoder/releases" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          下载
+        </a>
+      </div>
+      <div class="hero-meta">
+        <div><span class="n">100</span><span class="l">每日 Credits</span></div>
+        <div><span class="n">2</span><span class="l">站点 · CN / 国际版</span></div>
+        <div><span class="n">5</span><span class="l">套主题 · 4 种壁纸</span></div>
+        <div><span class="n">v1.8.0</span><span class="l">当前版本</span></div>
+      </div>
+    </div>
+
+    <div class="inject" aria-label="侧边栏注入示意">
+      <div class="inject-cap"><span>Qoder 界面 · 侧边栏注入</span><span>示意</span></div>
+      <div class="inject-body">
+        <div class="rail" aria-hidden="true">
+          <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i>
+          <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></i>
+          <i class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2L4.5 13h6L11 22l8.5-11h-6z"/></svg></i>
+          <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></i>
+        </div>
+        <div class="inject-panel">
+          <div class="inject-row hi"><span>super-qoder</span><span class="chip ok"><i class="dot"></i>运行中</span></div>
+          <div class="inject-row"><span class="k">今日积分</span><span class="v">100 / 100</span></div>
+          <div class="inject-row"><span class="k">下一轮窗口</span><span class="v">11-30 10:00</span></div>
+          <div class="inject-row"><span class="k">自动领取</span><span class="v">已开启</span></div>
+          <div class="inject-row"><span class="k">托盘常驻</span><span class="v">是</span></div>
+        </div>
+      </div>
+      <p class="inject-note">注入效果示意，非真实截图</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 在线演示 ===================== -->
+<section id="demo" class="demo">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="eyebrow">Live demo</span>
+        <h2 class="sec-title">在线演示</h2>
+        <p class="sec-sub">下面用示例数据复刻了 super-qoder 的产品面板。领取、切换账号、删除快照、换主题都可以真的点——所有操作只发生在这个网页里。</p>
+      </div>
+    </div>
+
+    <div class="panel" id="panel" data-theme="default">
+      <div class="panel-bar">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M6 16.2c0 2 1.9 3.4 4.7 3.4 3.1 0 5.1-1.5 5.1-3.7 0-2-1.4-3-4.4-3.6l-1.7-.3c-1.6-.3-2.3-.8-2.3-1.7 0-1.1 1.1-1.8 2.8-1.8 1.8 0 3 .8 3.1 2.2h3.1c-.1-3-2.5-4.9-6.2-4.9-3.5 0-5.9 1.8-5.9 4.6 0 2 1.4 3.3 4.2 3.8l1.7.3c1.7.3 2.4.8 2.4 1.7 0 1.1-1.1 1.8-3 1.8-1.9 0-3.1-.8-3.2-2.3H6z" fill="url(#mg)"/><circle cx="18.5" cy="6.5" r="2.6" fill="#22d3ee"/></svg>
+        </span>
+        <span class="name">super-qoder</span>
+        <span class="chip">v1.8.0</span>
+        <span class="badge-demo"><i class="dot"></i>演示模式 · 示例数据</span>
+      </div>
+
+      <div class="panel-tools">
+        <span class="tool-label">主题</span>
+        <div class="seg" role="group" aria-label="演示区主题">
+          <button type="button" data-theme-btn="default" aria-pressed="true">默认</button>
+          <button type="button" data-theme-btn="aurora" aria-pressed="false">极光紫</button>
+          <button type="button" data-theme-btn="deepsea" aria-pressed="false">深海青</button>
+        </div>
+        <span class="tool-label">产品共 5 套，此处演示 3 套</span>
+        <div class="tools-right">
+          <button type="button" class="btn btn-sm" id="minBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            最小化到托盘
+          </button>
+          <button type="button" class="btn btn-sm" id="resetBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            重置演示
+          </button>
+        </div>
+      </div>
+
+      <div class="tray-strip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13h6L11 22l8.5-11h-6z"/></svg>
+        <span>super-qoder 已最小化到系统托盘，自动领取仍在后台运行。</span>
+        <button type="button" class="btn btn-sm" id="restoreBtn" style="margin-left:auto">恢复面板</button>
+      </div>
+
+      <div class="panel-body">
+        <!-- 站点卡片 -->
+        <div class="sites">
+          <article class="site" id="siteCN">
+            <div class="site-top">
+              <span class="dot" style="color:var(--ok)" aria-hidden="true"></span>
+              <span class="nm">Qoder CN</span>
+              <span class="chip ok" id="cnState"><i class="dot"></i>待领取</span>
+            </div>
+            <div class="amount"><span class="num" id="cnNum">100</span><span class="unit">Credits</span></div>
+            <p class="amount-lbl" id="cnLbl">本轮可领取</p>
+            <dl>
+              <dt>本轮窗口</dt><dd>11-29 10:00 ~ 11-30 09:59</dd>
+              <dt>当前账号</dt><dd id="cnAcct">work</dd>
+              <dt>自动领取</dt><dd>已开启</dd>
+            </dl>
+            <div class="site-foot">
+              <span class="chip live"><i class="dot"></i>已连接</span>
+              <span class="chip">CDP 注入正常</span>
+            </div>
+          </article>
+
+          <article class="site idle" id="siteINTL">
+            <div class="site-top">
+              <span class="dot" style="color:#6f7590" aria-hidden="true"></span>
+              <span class="nm">Qoder 国际版</span>
+              <span class="chip off"><i class="dot"></i>本轮无活动</span>
+            </div>
+            <div class="amount"><span class="num" style="color:#6f7590">—</span><span class="unit">Credits</span></div>
+            <p class="amount-lbl">本轮没有可领取的活动，自动跳过</p>
+            <dl>
+              <dt>本轮窗口</dt><dd>11-29 10:00 ~ 11-30 09:59</dd>
+              <dt>当前账号</dt><dd>home</dd>
+              <dt>自动领取</dt><dd>已开启</dd>
+            </dl>
+            <div class="site-foot">
+              <span class="chip live"><i class="dot"></i>已连接</span>
+              <span class="chip off">无活动</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- 一键领取 -->
+        <div class="claimbar">
+          <div class="txt" id="claimTxt">窗口已开启，<b>Qoder CN</b> 有 100 Credits 待领取；国际版本轮无活动，将自动跳过。</div>
+          <button type="button" class="btn btn-primary" id="claimBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13h6L11 22l8.5-11h-6z"/></svg>
+            <span id="claimLabel">一键领取</span>
+          </button>
+        </div>
+
+        <div class="cols">
+          <!-- 领取统计 -->
+          <section class="card" aria-labelledby="statTitle">
+            <div class="card-h">
+              <h3 id="statTitle">领取统计</h3>
+              <span class="chip">近 14 天</span>
+            </div>
+            <div class="stats">
+              <div class="stat a"><div class="n" id="stTotal">1,060</div><div class="l">累计 Credits</div></div>
+              <div class="stat b"><div class="n" id="stDays">11 / 14</div><div class="l">有领取的天数</div></div>
+              <div class="stat c"><div class="n" id="stStreak">3 天</div><div class="l">当前连续</div></div>
+            </div>
+            <div class="chart" id="chart" role="img" aria-label="近 14 天每日领取 Credits 柱状图"></div>
+            <div class="xaxis" id="xaxis" aria-hidden="true"></div>
+            <div class="legend">
+              <span><i class="l1"></i>已领取</span>
+              <span><i class="l2"></i>中断后续接</span>
+              <span><i class="l3"></i>未领取</span>
+            </div>
+          </section>
+
+          <!-- 账号快照 -->
+          <section class="card" aria-labelledby="acctTitle">
+            <div class="card-h">
+              <h3 id="acctTitle">账号快照</h3>
+              <span class="chip" id="acctCount">2 个</span>
+            </div>
+            <div id="acctList"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 功能一览 ===================== -->
+<section id="features" class="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="eyebrow">Features</span>
+        <h2 class="sec-title">功能一览</h2>
+        <p class="sec-sub">围绕「每天那一次领取」做的一整套桌面增强，装完就忘，出事才找你。</p>
+      </div>
+    </div>
+    <div class="fgrid">
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/></svg></div>
+        <h3>自动领取每日积分</h3>
+        <p>窗口一开就领，CN 与国际版分别判断，没活动就跳过。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M14 4v16"/><path d="M17 9h1.5M17 12h1.5"/></svg></div>
+        <h3>注入侧边栏</h3>
+        <p>把积分状态和操作直接挂进 Qoder 界面，不用另开窗口。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="8" r="3.2"/><path d="M2.8 19c.5-3.1 2.9-4.8 5.7-4.8s5.2 1.7 5.7 4.8"/><path d="M16 6.5h5.5M19 4l2.5 2.5L19 9"/><path d="M21.5 15.5H16M18.5 13l-2.5 2.5 2.5 2.5"/></svg></div>
+        <h3>多账号快照</h3>
+        <p>work / home 各存一份登录态，一键切换，不用反复扫码。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h2M10 10h2M14 10h4M6 14h8"/><path d="M17.5 13.5l2 2 3-3.5"/></svg></div>
+        <h3>输入框快捷短语</h3>
+        <p>常用提示词存成短语，在输入框里几个键就插进去。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-9.3-5"/><path d="M6 9v5l-2 3h10"/><path d="M10.5 20a2 2 0 0 0 3 0"/><path d="M3 3l18 18"/></svg></div>
+        <h3>免打扰自动允许</h3>
+        <p>重复的确认弹窗按规则自动放行，长任务不再被卡住。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4v5h-5"/><path d="M12 8v4.5l3 1.8"/></svg></div>
+        <h3>异常中断自动续接</h3>
+        <p>断网、休眠、进程重启之后，接着上次那一步继续跑。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-1.8 0-1.5-1.4-1.7-1.4-3 0-.9.7-1.6 1.7-1.6H16a5 5 0 0 0 5-5c0-3.6-4-6.6-9-6.6z"/><circle cx="7.5" cy="11" r="1.1" fill="currentColor" stroke="none"/><circle cx="11" cy="7.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9" r="1.1" fill="currentColor" stroke="none"/></svg></div>
+        <h3>5 套主题 + 4 种壁纸</h3>
+        <p>侧边栏配色和背景随你换，深色浅色都有，不改官方文件。</p>
+      </article>
+      <article class="fcard">
+        <div class="ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/><path d="M19.5 12.5l2.5 4.5h-5z"/></svg></div>
+        <h3>模型管理与失败推送</h3>
+        <p>集中管理可用模型；领取或任务失败时主动推送提醒。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 工作原理 ===================== -->
+<section id="how" class="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <span class="eyebrow">How it works</span>
+        <h2 class="sec-title">工作原理</h2>
+        <p class="sec-sub">三句话说清楚它到底动了什么、没动什么。</p>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="idx">01</div>
+        <div>
+          <h3>通过 CDP 注入</h3>
+          <p>super-qoder 用 <code>Chrome DevTools Protocol</code> 连上 Qoder 的渲染进程，把侧边栏和自动领取脚本注入到已经打开的界面里。所有行为都发生在运行时的页面上。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="idx">02</div>
+        <div>
+          <h3>不改官方安装包</h3>
+          <p>不替换、不重打包、不修改 Qoder 的任何官方文件。卸载 super-qoder 之后，Qoder 就是原来的样子，官方更新照常进行。</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="idx">03</div>
+        <div>
+          <h3>数据只在本机</h3>
+          <p>账号快照、领取记录和配置全部存在你自己的电脑上，不上传服务器，也没有账号系统。删掉本地目录就等于清空。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ===================== 页脚 ===================== -->
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-l">
+        <a class="brand" href="#top" style="margin-bottom:10px">
+          <span class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 16.2c0 2 1.9 3.4 4.7 3.4 3.1 0 5.1-1.5 5.1-3.7 0-2-1.4-3-4.4-3.6l-1.7-.3c-1.6-.3-2.3-.8-2.3-1.7 0-1.1 1.1-1.8 2.8-1.8 1.8 0 3 .8 3.1 2.2h3.1c-.1-3-2.5-4.9-6.2-4.9-3.5 0-5.9 1.8-5.9 4.6 0 2 1.4 3.3 4.2 3.8l1.7.3c1.7.3 2.4.8 2.4 1.7 0 1.1-1.1 1.8-3 1.8-1.9 0-3.1-.8-3.2-2.3H6z" fill="url(#mg)"/><circle cx="18.5" cy="6.5" r="2.6" fill="#22d3ee"/></svg>
+          </span>
+          super-qoder
+        </a>
+        <p style="color:var(--site-muted);font-size:calc(13px * var(--site-type,1))">Qoder 每日积分自动领取的 Windows 桌面增强工具。托盘常驻、侧边栏注入、自动领取。</p>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/Serennity007/super-qoder" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49l-.01-1.7c-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9l-.01 2.82c0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"/></svg>
+          开源地址
+        </a>
+        <a href="https://github.com/Serennity007/super-qoder/releases" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          下载 v1.8.0
+        </a>
+        <span class="chip" style="align-self:center">版本 v1.8.0</span>
+      </div>
+    </div>
+    <p class="disclaimer">
+      免责声明：super-qoder 是社区开发的<b>非官方工具</b>，与 Qoder 官方及其团队没有隶属或授权关系。Qoder 及相关名称、商标归各自所有者所有。本工具通过运行时注入工作，官方版本更新可能导致功能失效；使用风险由使用者自行承担。本页演示区为示例数据，不代表真实账号或真实领取结果。
+    </p>
+  </div>
+</footer>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- 示例数据 ---------------- */
+  var DAYS = [
+    {d:"11-16", v:100}, {d:"11-17", v:100}, {d:"11-18", v:0},
+    {d:"11-19", v:100}, {d:"11-20", v:100}, {d:"11-21", v:60},
+    {d:"11-22", v:100}, {d:"11-23", v:100}, {d:"11-24", v:100},
+    {d:"11-25", v:0},   {d:"11-26", v:100}, {d:"11-27", v:100},
+    {d:"11-28", v:100}, {d:"11-29", v:0, today:true}
+  ];
+  var ACCTS = [
+    {id:"work", name:"work", email:"work@qoder.cn",  cur:true},
+    {id:"home", name:"home", email:"home@qoder.com", cur:false}
+  ];
+  var RAMPS = {
+    default:["#7c5cff","#9d5cf0","#22d3ee"],
+    aurora: ["#7c5cff","#a855f7","#e879f9"],
+    deepsea:["#0ea5e9","#22d3ee","#2dd4bf"]
+  };
+
+  var state = {claimed:false, busy:false, theme:"default", days:clone(DAYS), accts:clone(ACCTS)};
+  function clone(o){return JSON.parse(JSON.stringify(o));}
+
+  var $ = function(id){return document.getElementById(id);};
+  var panel=$("panel"), chart=$("chart"), xaxis=$("xaxis"), acctList=$("acctList");
+
+  /* ---------------- Toast ---------------- */
+  var ICONS = {
+    ok:'<path d="M20 6L9 17l-5-5"/>',
+    info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    warn:'<path d="M12 3l9.5 17h-19z"/><path d="M12 9v5M12 17h.01"/>',
+    danger:'<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>'
+  };
+  function toast(kind, title, desc, action){
+    var box=$("toasts");
+    var el=document.createElement("div");
+    el.className="toast "+kind;
+    var ic=document.createElement("div");
+    ic.className="ic";
+    ic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+ICONS[kind]+'</svg>';
+    var bd=document.createElement("div"); bd.className="bd";
+    var tt=document.createElement("div"); tt.className="tt"; tt.textContent=title; bd.appendChild(tt);
+    if(desc){var ds=document.createElement("div"); ds.className="ds"; ds.textContent=desc; bd.appendChild(ds);}
+    var timer;
+    function dismiss(){
+      if(el.dataset.closing) return;
+      el.dataset.closing="1"; clearTimeout(timer);
+      el.classList.add("out");
+      setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },220);
+    }
+    if(action){
+      var b=document.createElement("button");
+      b.type="button"; b.className="btn btn-sm undo"; b.textContent=action.label;
+      b.addEventListener("click",function(){ action.run(); dismiss(); });
+      bd.appendChild(b);
+    }
+    var x=document.createElement("button");
+    x.type="button"; x.className="x"; x.setAttribute("aria-label","关闭提示");
+    x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+    x.addEventListener("click",dismiss);
+    el.appendChild(ic); el.appendChild(bd); el.appendChild(x);
+    box.appendChild(el);
+    while(box.children.length>4){ box.removeChild(box.firstChild); }
+    timer=setTimeout(dismiss, action?6000:3400);
+    return dismiss;
+  }
+
+  /* ---------------- 颜色插值 ---------------- */
+  function hex2rgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+  function rampColor(ramp,t){
+    var seg=(ramp.length-1)*Math.min(Math.max(t,0),1);
+    var i=Math.min(Math.floor(seg),ramp.length-2), f=seg-i;
+    var a=hex2rgb(ramp[i]), b=hex2rgb(ramp[i+1]);
+    return "rgb("+Math.round(a[0]+(b[0]-a[0])*f)+","+Math.round(a[1]+(b[1]-a[1])*f)+","+Math.round(a[2]+(b[2]-a[2])*f)+")";
+  }
+
+  /* ---------------- 图表 ---------------- */
+  function statusOf(d){
+    if(d.today && !state.claimed) return "pending";
+    if(d.v===0) return "miss";
+    if(d.v<100) return "part";
+    return "full";
+  }
+  function statusText(s,d){
+    if(s==="pending") return "待领取";
+    if(s==="miss") return "未领取";
+    if(s==="part") return "中断后续接";
+    return "已领取";
+  }
+  function renderChart(){
+    var ramp=RAMPS[state.theme];
+    chart.textContent=""; xaxis.textContent="";
+    state.days.forEach(function(d,i){
+      var s=statusOf(d);
+      var b=document.createElement("button");
+      b.type="button"; b.className="bar "+(s==="full"?"":s);
+      b.setAttribute("aria-label", d.d+" "+statusText(s,d)+" "+d.v+" Credits");
+      var f=document.createElement("div"); f.className="fill";
+      var h=Math.max(d.v,0)/100*100;
+      if(s==="pending"){ f.style.height="100%"; }
+      else if(s==="miss"){ f.style.height="8%"; }
+      else { f.style.height=Math.max(h,6)+"%"; }
+      if(s==="full"){
+        var c1=rampColor(ramp,i/(state.days.length-1));
+        var c2=rampColor(ramp,Math.min((i+1.6)/(state.days.length-1),1));
+        f.style.background="linear-gradient(180deg,"+c2+","+c1+")";
+        f.style.boxShadow="0 0 18px -6px "+c1;
+      }
+      var base=document.createElement("div"); base.className="base";
+      var tip=document.createElement("span"); tip.className="tip";
+      tip.textContent=d.d+" · "+d.v+" Credits · "+statusText(s,d);
+      b.appendChild(tip); b.appendChild(f); b.appendChild(base);
+      b.addEventListener("click",function(){
+        toast("info", d.d+" 领取记录", statusText(s,d)+" · "+d.v+" Credits（示例数据）");
+      });
+      chart.appendChild(b);
+      var lab=document.createElement("span");
+      lab.textContent=d.d.slice(3);
+      xaxis.appendChild(lab);
+    });
+    renderStats();
+  }
+  function renderStats(){
+    var total=0, got=0, streak=0;
+    state.days.forEach(function(d){ total+=d.v; if(d.v>0) got++; });
+    for(var i=state.days.length-1;i>=0;i--){
+      var d=state.days[i];
+      if(d.today && !state.claimed) continue;
+      if(d.v>0) streak++; else break;
+    }
+    $("stTotal").textContent=total.toLocaleString("en-US");
+    $("stDays").textContent=got+" / "+state.days.length;
+    $("stStreak").textContent=streak+" 天";
+  }
+
+  /* ---------------- 账号快照 ---------------- */
+  function renderAccts(){
+    acctList.textContent="";
+    $("acctCount").textContent=state.accts.length+" 个";
+    if(!state.accts.length){
+      var e=document.createElement("div"); e.className="empty";
+      e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.6-3.9 3.7-6 7.5-6s6.9 2.1 7.5 6"/></svg><div>暂无账号快照</div>';
+      var rb=document.createElement("button");
+      rb.type="button"; rb.className="btn btn-sm"; rb.style.marginTop="12px"; rb.textContent="恢复示例快照";
+      rb.addEventListener("click",function(){
+        state.accts=clone(ACCTS); renderAccts(); syncAcct();
+        toast("ok","已恢复示例快照","work / home 两份登录态回来了");
+      });
+      e.appendChild(rb); acctList.appendChild(e);
+      return;
+    }
+    state.accts.forEach(function(a){
+      var row=document.createElement("div");
+      row.className="acct"+(a.cur?" cur":"");
+      var av=document.createElement("div"); av.className="av"; av.textContent=a.name.slice(0,1).toUpperCase();
+      var info=document.createElement("div"); info.className="info";
+      var nm=document.createElement("div"); nm.className="nm";
+      nm.appendChild(document.createTextNode(a.name));
+      if(a.cur){
+        var c=document.createElement("span"); c.className="chip ok"; c.innerHTML='<i class="dot"></i>当前';
+        nm.appendChild(c);
+      }
+      var em=document.createElement("div"); em.className="em"; em.textContent=a.email;
+      info.appendChild(nm); info.appendChild(em);
+      var acts=document.createElement("div"); acts.className="acts";
+
+      var sw=document.createElement("button");
+      sw.type="button"; sw.className="btn btn-sm"; sw.textContent="切换";
+      sw.disabled=!!a.cur;
+      sw.addEventListener("click",function(){
+        state.accts.forEach(function(x){x.cur=(x.id===a.id);});
+        renderAccts(); syncAcct();
+        toast("ok","已切换到 "+a.name,"演示操作，不会真的登录任何账号");
+      });
+
+      var del=document.createElement("button");
+      del.type="button"; del.className="btn btn-sm btn-danger"; del.textContent="删除";
+      del.addEventListener("click",function(){
+        var idx=state.accts.findIndex(function(x){return x.id===a.id;});
+        var removed=state.accts[idx];
+        state.accts.splice(idx,1);
+        if(removed.cur && state.accts.length) state.accts[0].cur=true;
+        renderAccts(); syncAcct();
+        toast("danger","已删除快照 "+removed.name,"演示操作，仅影响本页示例数据",{
+          label:"撤销",
+          run:function(){
+            state.accts.splice(Math.min(idx,state.accts.length),0,removed);
+            if(removed.cur) state.accts.forEach(function(x){x.cur=(x.id===removed.id);});
+            renderAccts(); syncAcct();
+            toast("ok","已撤销删除",removed.name+" 快照已恢复");
+          }
+        });
+      });
+
+      acts.appendChild(sw); acts.appendChild(del);
+      row.appendChild(av); row.appendChild(info); row.appendChild(acts);
+      acctList.appendChild(row);
+    });
+  }
+  function syncAcct(){
+    var cur=state.accts.filter(function(a){return a.cur;})[0];
+    $("cnAcct").textContent=cur?cur.name:"未选择";
+  }
+
+  /* ---------------- 领取 ---------------- */
+  var claimBtn=$("claimBtn");
+  function setClaimUI(){
+    var cn=$("siteCN"), st=$("cnState");
+    if(state.claimed){
+      cn.classList.add("claimed");
+      st.className="chip ok"; st.innerHTML='<i class="dot"></i>已领取';
+      $("cnLbl").textContent="已领 100 Credits";
+      $("claimTxt").innerHTML="本轮已完成：<b>Qoder CN</b> 已领 100 Credits，国际版本轮无活动已跳过。下一轮窗口 11-30 10:00 自动开始。";
+      claimBtn.disabled=true;
+      claimBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span id="claimLabel">已领取</span>';
+    }else{
+      cn.classList.remove("claimed");
+      st.className="chip warn"; st.innerHTML='<i class="dot"></i>待领取';
+      $("cnLbl").textContent="本轮可领取";
+      $("claimTxt").innerHTML="窗口已开启，<b>Qoder CN</b> 有 100 Credits 待领取；国际版本轮无活动，将自动跳过。";
+      claimBtn.disabled=false;
+      claimBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4.5 13h6L11 22l8.5-11h-6z"/></svg><span id="claimLabel">一键领取</span>';
+    }
+  }
+  claimBtn.addEventListener("click",function(){
+    if(state.busy||state.claimed) return;
+    state.busy=true;
+    claimBtn.disabled=true;
+    claimBtn.innerHTML='<span class="spin" aria-hidden="true"></span><span>领取中…</span>';
+    $("cnState").className="chip live";
+    $("cnState").innerHTML='<i class="dot"></i>领取中';
+    $("cnLbl").textContent="正在向 Qoder CN 提交领取…";
+    setTimeout(function(){
+      state.busy=false; state.claimed=true;
+      state.days[state.days.length-1].v=100;
+      setClaimUI(); renderChart();
+      toast("ok","已领取 100 Credits","Qoder CN 完成；国际版本轮无活动，已自动跳过");
+    },1500);
+  });
+
+  /* ---------------- 主题 / 工具 ---------------- */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-theme-btn]"),function(b){
+    b.addEventListener("click",function(){
+      var t=b.getAttribute("data-theme-btn");
+      state.theme=t; panel.setAttribute("data-theme",t);
+      Array.prototype.forEach.call(document.querySelectorAll("[data-theme-btn]"),function(o){
+        o.setAttribute("aria-pressed", String(o===b));
+      });
+      renderChart();
+      toast("info","已切换主题："+b.textContent,"仅改变演示区配色（示例）");
+    });
+  });
+  $("minBtn").addEventListener("click",function(){
+    panel.classList.add("min");
+    toast("info","已最小化到托盘","自动领取仍在后台运行（演示）");
+  });
+  $("restoreBtn").addEventListener("click",function(){
+    panel.classList.remove("min");
+  });
+  $("resetBtn").addEventListener("click",function(){
+    state.claimed=false; state.busy=false;
+    state.days=clone(DAYS); state.accts=clone(ACCTS);
+    setClaimUI(); renderChart(); renderAccts(); syncAcct();
+    toast("ok","演示已重置","领取状态、统计与账号快照都回到初始示例");
+  });
+
+  /* ---------------- 导航 ---------------- */
+  var nav=$("nav");
+  function onScroll(){ nav.classList.toggle("stuck", window.scrollY>8); }
+  window.addEventListener("scroll",onScroll,{passive:true}); onScroll();
+
+  var spies=document.querySelectorAll("[data-spy]");
+  if("IntersectionObserver" in window){
+    var seen={};
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ seen[en.target.id]=en.isIntersecting?en.intersectionRatio:0; });
+      var best=null,bv=0;
+      Object.keys(seen).forEach(function(k){ if(seen[k]>bv){bv=seen[k];best=k;} });
+      Array.prototype.forEach.call(spies,function(a){
+        a.classList.toggle("active", bv>0 && a.getAttribute("data-spy")===best);
+      });
+    },{rootMargin:"-70px 0px -55% 0px",threshold:[0,.15,.4,.75,1]});
+    ["demo","features","how"].forEach(function(id){ var el=$(id); if(el) io.observe(el); });
+  }
+
+  /* ---------------- 启动 ---------------- */
+  setClaimUI(); renderChart(); renderAccts(); syncAcct();
+})();
+</script>
+</body>
+</html>
