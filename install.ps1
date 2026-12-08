@@ -58,6 +58,7 @@ if (-not (Test-Path $iconPath)) {
 $icon = if (Test-Path $iconPath) { $iconPath } else { "$env:SystemRoot\System32\shell32.dll,13" }
 
 $startMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "super-qoder.lnk"
+$desktopLink = Join-Path ([Environment]::GetFolderPath("Desktop")) "super-qoder.lnk"
 $startup = Join-Path ([Environment]::GetFolderPath("Startup")) "super-qoder.lnk"
 
 if ($DryRun) {
@@ -117,6 +118,8 @@ function New-Shortcut($path, $arguments, $description) {
 try {
   New-Shortcut $startMenu "`"$entry`" tray --open" "super-qoder 托盘 / 面板"
   Ok "开始菜单快捷方式：$startMenu"
+  New-Shortcut $desktopLink "`"$entry`" tray --open" "super-qoder 托盘 / 面板"
+  Ok "桌面快捷方式：$desktopLink"
 } catch {
   Fail "创建快捷方式失败：$($_.Exception.Message)"
   $failures++
